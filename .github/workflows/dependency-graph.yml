@@ -22,7 +22,7 @@ jobs:
   submit:
     name: Submit the resolved Maven dependency tree
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     env:
       BMIR_NEXUS_USERNAME: ${{ secrets.BMIR_NEXUS_USERNAME }}
       BMIR_NEXUS_PASSWORD: ${{ secrets.BMIR_NEXUS_PASSWORD }}
@@ -44,6 +44,43 @@ jobs:
             ~/.m2/wrapper
           key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
           restore-keys: maven-${{ runner.os }}-
+
+      # A release pushes main before it publishes its artifacts to Nexus, and it publishes them one
+      # repository at a time in name order, so the parent or a sibling this repository needs can
+      # still be missing when this job starts. A missing parent fails the resolution. A missing
+      # sibling fails nothing: the plugin warns, leaves out that sibling's dependencies and submits
+      # the rest. Each attempt therefore resolves the tree with -U, which asks Nexus again for what an
+      # earlier attempt found absent, and the submission starts only once no CEDAR artifact is
+      # missing. Any other failure stops the job at once.
+      - name: Wait until every CEDAR artifact resolves
+        run: |
+          set +e -uo pipefail
+          log="$RUNNER_TEMP/depgraph-resolution.log"
+          missing='org\.metadatacenter:[^ ]+ \(absent\)|The POM for org\.metadatacenter:[^ ]+ is missing'
+          deadline=$((SECONDS + 30 * 60))
+          attempt=1
+          while true; do
+            ./mvnw -B -U --settings .m2/nexus-settings.xml \
+              com.github.ferstl:depgraph-maven-plugin:4.0.3:graph -DgraphFormat=json > "$log" 2>&1
+            status=$?
+            if ! grep -qE "$missing" "$log"; then
+              if [ "$status" -ne 0 ]; then
+                cat "$log"
+                exit "$status"
+              fi
+              break
+            fi
+            absent=$(grep -oE "$missing" "$log" | grep -oE 'org\.metadatacenter:[^ ]+' | sort -u | paste -sd ' ' -)
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              cat "$log"
+              echo "::error::Still missing from Nexus after 30 minutes: $absent"
+              exit 1
+            fi
+            echo "Attempt $attempt: not in Nexus yet: $absent"
+            attempt=$((attempt + 1))
+            sleep 60
+          done
+          echo "The dependency tree resolved completely on attempt $attempt."
 
       - name: Submit the dependency tree
         uses: advanced-security/maven-dependency-submission-action@a64327a7329c9939cf675e458452febe1894a70c # v6.0.1
