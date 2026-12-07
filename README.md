@@ -4,6 +4,12 @@
 
 Event listener for Keycloak
 
+When someone signs in, the listener asks the resource server to create their CEDAR user, if it
+does not yet exist. It does so for sign-ins through CEDAR's web client, `cedar-angular-app`, and
+through any other client whose `cedar.provision-users` attribute is `true`. The development realm
+sets that attribute on `cedar-e2e`, the client its test scripts sign in through, so a password grant
+there creates the user as a browser sign-in would. A production realm needs no such client.
+
 The listener runs inside Keycloak and packages only its own classes. Its service registration
 activates `cedar-parent`'s `keycloak-provider` profile, so provided dependencies follow the
 Keycloak platform rather than the CEDAR microservice platform. Build plugins, JUnit and Mockito

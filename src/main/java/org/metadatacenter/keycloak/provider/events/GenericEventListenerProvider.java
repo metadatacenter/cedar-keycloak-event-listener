@@ -5,6 +5,7 @@ import org.keycloak.events.EventListenerProvider;
 import org.keycloak.events.EventType;
 import org.keycloak.events.admin.AdminEvent;
 import org.keycloak.events.admin.ResourceType;
+import org.keycloak.models.ClientModel;
 import org.keycloak.models.KeycloakSession;
 import org.keycloak.models.RealmModel;
 import org.keycloak.models.UserModel;
@@ -22,6 +23,8 @@ public class GenericEventListenerProvider implements EventListenerProvider {
 
   protected static final String EVENT = "event";
   protected static final String EVENT_USER = "eventUser";
+  /** The client attribute that makes logins through a client other than the web client create CEDAR users. */
+  static final String PROVISIONING_ATTRIBUTE = "cedar.provision-users";
   private final KeycloakSession session;
   private final Set<EventType> userEventList;
   private final String userEventCallbackURL;
@@ -47,12 +50,31 @@ public class GenericEventListenerProvider implements EventListenerProvider {
   @Override
   public void onEvent(Event event) {
     log.info("KeycloakUserEvent:" + event.getType() + ":" + event.getClientId());
-    if (userEventList.contains(event.getType()) && clientId.equals(event.getClientId())) {
+    if (!userEventList.contains(event.getType())) {
+      return;
+    }
+    RealmModel realm = session.realms().getRealm(event.getRealmId());
+    if (provisionsUsers(realm, event.getClientId())) {
       log.info("keycloak event matches conditions:" + userEventCallbackURL);
-      RealmModel realm = session.realms().getRealm(event.getRealmId());
       UserModel user = session.users().getUserById(realm, event.getUserId());
       performCall(userEventCallbackURL, apiKey, event, user);
     }
+  }
+
+  /**
+   * Whether a login through this client creates the CEDAR user. CEDAR's web client always does. Any
+   * other client does only when the realm marks it with {@link #PROVISIONING_ATTRIBUTE}, as a
+   * development realm marks the client its test scripts sign in through.
+   */
+  private boolean provisionsUsers(RealmModel realm, String eventClientId) {
+    if (clientId.equals(eventClientId)) {
+      return true;
+    }
+    if (realm == null || eventClientId == null) {
+      return false;
+    }
+    ClientModel client = realm.getClientByClientId(eventClientId);
+    return client != null && "true".equals(client.getAttribute(PROVISIONING_ATTRIBUTE));
   }
 
   @Override

@@ -14,6 +14,7 @@ import org.keycloak.connections.httpclient.HttpClientProvider;
 import org.keycloak.events.Event;
 import org.keycloak.events.EventListenerProviderFactory;
 import org.keycloak.events.EventType;
+import org.keycloak.models.ClientModel;
 import org.keycloak.models.KeycloakSession;
 import org.keycloak.models.RealmModel;
 import org.keycloak.models.RealmProvider;
@@ -47,6 +48,7 @@ class GenericEventListenerProviderTest {
   private KeycloakSession session;
   private CloseableHttpClient httpClient;
   private StatusLine statusLine;
+  private RealmModel realm;
   private GenericEventListenerProvider listener;
 
   @BeforeEach
@@ -54,7 +56,7 @@ class GenericEventListenerProviderTest {
     session = mock(KeycloakSession.class);
 
     RealmProvider realmProvider = mock(RealmProvider.class);
-    RealmModel realm = mock(RealmModel.class);
+    realm = mock(RealmModel.class);
     when(session.realms()).thenReturn(realmProvider);
     when(realmProvider.getRealm("realm-id")).thenReturn(realm);
 
@@ -150,6 +152,26 @@ class GenericEventListenerProviderTest {
     verify(httpClient, never()).execute(any(HttpUriRequest.class));
   }
 
+  /** A development realm marks its test client, so a password grant through it creates the CEDAR user too. */
+  @Test
+  void aLoginThroughAClientMarkedToProvisionUsersPostsTheCallback() throws Exception {
+    client("cedar-e2e", "true");
+    listener.onEvent(event(EventType.LOGIN, "cedar-e2e"));
+
+    verify(httpClient, times(1)).execute(any(HttpUriRequest.class));
+  }
+
+  @Test
+  void aClientWhoseMarkIsNotTrueDoesNotProvisionUsers() throws Exception {
+    client("account-console", "false");
+    client("cedar-frontend-monitoring", null);
+    listener.onEvent(event(EventType.LOGIN, "account-console"));
+    listener.onEvent(event(EventType.LOGIN, "cedar-frontend-monitoring"));
+    listener.onEvent(event(EventType.REGISTER, "cedar-frontend-monitoring"));
+
+    verify(httpClient, never()).execute(any(HttpUriRequest.class));
+  }
+
   /** A login still succeeds when CEDAR refuses the callback, or cannot be reached; the failure is only logged. */
   @Test
   void aFailedCallbackDoesNotStopTheLogin() throws Exception {
@@ -207,6 +229,12 @@ class GenericEventListenerProviderTest {
     };
     factory.init(null);
     assertTrue(factory.create(session) instanceof GenericEventListenerProvider);
+  }
+
+  private void client(String clientId, String provisioning) {
+    ClientModel client = mock(ClientModel.class);
+    when(client.getAttribute(GenericEventListenerProvider.PROVISIONING_ATTRIBUTE)).thenReturn(provisioning);
+    when(realm.getClientByClientId(clientId)).thenReturn(client);
   }
 
   private static Event event(EventType type, String clientId) {
