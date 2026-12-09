@@ -1,5 +1,6 @@
 package org.metadatacenter.keycloak.provider.events;
 
+import org.jspecify.annotations.Nullable;
 import org.keycloak.Config;
 import org.keycloak.events.EventListenerProvider;
 import org.keycloak.events.EventListenerProviderFactory;
@@ -16,16 +17,27 @@ import java.util.Set;
 public class GenericEventListenerProviderFactory implements EventListenerProviderFactory {
 
   private static final Logger log = LoggerFactory.getLogger(GenericEventListenerProviderFactory.class);
-  private Set<EventType> userEventList;
-  private String userEventCallbackURL;
-  private Set<ResourceType> adminResourceList;
-  private String adminResourceCallbackURL;
-  private String linkedDataUserBase;
-  private String apiKey;
-  private String clientId;
+  // Set by init, which Keycloak calls before create. The API key is absent when the environment lacks it.
+  private @Nullable Set<EventType> userEventList;
+  private @Nullable String userEventCallbackURL;
+  private @Nullable Set<ResourceType> adminResourceList;
+  private @Nullable String adminResourceCallbackURL;
+  private @Nullable String linkedDataUserBase;
+  private @Nullable String apiKey;
+  private @Nullable String clientId;
 
   @Override
   public EventListenerProvider create(KeycloakSession session) {
+    Set<EventType> userEventList = this.userEventList;
+    String userEventCallbackURL = this.userEventCallbackURL;
+    Set<ResourceType> adminResourceList = this.adminResourceList;
+    String adminResourceCallbackURL = this.adminResourceCallbackURL;
+    String linkedDataUserBase = this.linkedDataUserBase;
+    String clientId = this.clientId;
+    if (userEventList == null || userEventCallbackURL == null || adminResourceList == null
+        || adminResourceCallbackURL == null || linkedDataUserBase == null || clientId == null) {
+      throw new IllegalStateException("The CEDAR event listener is configured in init, which Keycloak calls first");
+    }
     return new GenericEventListenerProvider(session, userEventList, userEventCallbackURL, adminResourceList,
         adminResourceCallbackURL, linkedDataUserBase, apiKey, clientId);
   }
@@ -68,7 +80,7 @@ public class GenericEventListenerProviderFactory implements EventListenerProvide
   }
 
   /** The value of an environment variable of the Keycloak process. */
-  protected String environment(String name) {
+  protected @Nullable String environment(String name) {
     return System.getenv(name);
   }
 
