@@ -1,5 +1,6 @@
 package org.metadatacenter.keycloak.provider.events;
 
+import org.apache.http.HttpEntity;
 import org.apache.http.StatusLine;
 import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpUriRequest;
@@ -105,5 +106,19 @@ class HttpCallExecutorTest {
     assertEquals(500, result.status());
     assertFalse(result.succeeded());
     assertEquals("", result.refusal());
+  }
+
+  @Test
+  void aRefusalWithAnUnreadableBodyReportsTheReadFailure() throws Exception {
+    HttpEntity entity = mock(HttpEntity.class);
+    when(entity.getContent()).thenThrow(new IOException("stream reset"));
+    when(statusLine.getStatusCode()).thenReturn(502);
+    when(response.getEntity()).thenReturn(entity);
+
+    HttpCallExecutor.Result result = post();
+
+    assertEquals(502, result.status());
+    assertFalse(result.succeeded());
+    assertTrue(result.refusal().startsWith("(the body could not be read: "), result.refusal());
   }
 }

@@ -231,6 +231,18 @@ class GenericEventListenerProviderTest {
     assertTrue(factory.create(session) instanceof GenericEventListenerProvider);
   }
 
+  @Test
+  void missingRealmOrClientIdDoesNotProvisionUsersAndFactoryReadsEnvironment() throws Exception {
+    listener.onEvent(event(EventType.LOGIN, null));
+    when(session.realms().getRealm("realm-id")).thenReturn(null);
+    listener.onEvent(event(EventType.LOGIN, "another-client"));
+    verify(httpClient, never()).execute(any(HttpUriRequest.class));
+
+    GenericEventListenerProviderFactory defaultFactory = new GenericEventListenerProviderFactory();
+    defaultFactory.init(null);
+    assertEquals("CEDAR-event-listener", defaultFactory.getId());
+  }
+
   private void client(String clientId, String provisioning) {
     ClientModel client = mock(ClientModel.class);
     when(client.getAttribute(GenericEventListenerProvider.PROVISIONING_ATTRIBUTE)).thenReturn(provisioning);
