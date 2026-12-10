@@ -9,12 +9,12 @@
          shared with CEDAR. scripts/check_keycloak_platform.py verifies that boundary in CI. -->
     <groupId>org.metadatacenter</groupId>
     <artifactId>cedar-parent</artifactId>
-    <version>3.0.4</version>
+    <version>3.0.5</version>
   </parent>
 
   <groupId>org.metadatacenter</groupId>
   <artifactId>cedar-keycloak-event-listener</artifactId>
-  <version>3.0.4</version>
+  <version>3.0.5</version>
   <packaging>jar</packaging>
 
   <name>CEDAR Keycloak Event Listener</name>
@@ -30,6 +30,9 @@
     <cedar.coverage.line.minimum>0.95</cedar.coverage.line.minimum>
     <!-- Branch coverage measured on 2026-10-26: 81.2%. The build fails below this floor. -->
     <cedar.coverage.branch.minimum>0.79</cedar.coverage.branch.minimum>
+    <!-- The opt-in -Pnullaway profile checks every package of the Keycloak provider, with JSpecify @Nullable
+         marking every value that may be absent. -->
+    <nullaway.annotated.packages>org.metadatacenter.keycloak,org.metadatacenter.local</nullaway.annotated.packages>
   </properties>
 
   <dependencies>

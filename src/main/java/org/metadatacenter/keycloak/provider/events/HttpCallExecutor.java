@@ -1,5 +1,6 @@
 package org.metadatacenter.keycloak.provider.events;
 
+import org.jspecify.annotations.Nullable;
 import org.apache.http.HttpEntity;
 import org.apache.http.HttpResponse;
 import org.apache.http.HttpStatus;
@@ -59,7 +60,7 @@ public final class HttpCallExecutor {
 
   public static Result post(KeycloakSession session,
                             String url,
-                            String apiKey,
+                            @Nullable String apiKey,
                             Map<String, Object> payload) {
 
     try {
