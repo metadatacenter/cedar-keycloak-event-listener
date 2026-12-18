@@ -5,7 +5,6 @@ import org.keycloak.events.Event;
 import org.keycloak.events.EventListenerProvider;
 import org.keycloak.events.EventType;
 import org.keycloak.events.admin.AdminEvent;
-import org.keycloak.events.admin.ResourceType;
 import org.keycloak.models.ClientModel;
 import org.keycloak.models.KeycloakSession;
 import org.keycloak.models.RealmModel;
@@ -29,20 +28,16 @@ public class GenericEventListenerProvider implements EventListenerProvider {
   private final KeycloakSession session;
   private final Set<EventType> userEventList;
   private final String userEventCallbackURL;
-  private final Set<ResourceType> adminResourceList;
-  private final String adminResourceCallbackURL;
   private final String linkedDataUserBase;
   private final @Nullable String apiKey;
   private final String clientId;
 
   public GenericEventListenerProvider(KeycloakSession session, Set<EventType> userEventList, String
-      userEventCallbackURL, Set<ResourceType> adminResourceList, String adminResourceCallbackURL,
+      userEventCallbackURL,
                                       String linkedDataUserBase, @Nullable String apiKey, String clientId) {
     this.session = session;
     this.userEventList = userEventList;
     this.userEventCallbackURL = userEventCallbackURL;
-    this.adminResourceList = adminResourceList;
-    this.adminResourceCallbackURL = adminResourceCallbackURL;
     this.linkedDataUserBase = linkedDataUserBase;
     this.apiKey = apiKey;
     this.clientId = clientId;
@@ -80,6 +75,7 @@ public class GenericEventListenerProvider implements EventListenerProvider {
 
   @Override
   public void onEvent(AdminEvent event, boolean includeRepresentation) {
+    // Only user logins provision CEDAR accounts. Admin events have no callback.
   }
 
   private void performCall(String url, @Nullable String apiKey, Event event, UserModel user) {

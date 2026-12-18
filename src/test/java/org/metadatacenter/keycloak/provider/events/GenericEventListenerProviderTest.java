@@ -83,8 +83,6 @@ class GenericEventListenerProviderTest {
         session,
         Collections.singleton(EventType.LOGIN),
         CALLBACK_URL,
-        Collections.emptySet(),
-        null,
         "https://metadatacenter.org/users/",
         API_KEY,
         CLIENT_ID);
