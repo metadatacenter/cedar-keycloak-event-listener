@@ -44,15 +44,26 @@ public class GenericEventListenerProvider implements EventListenerProvider {
   }
 
   @Override
-  public void onEvent(Event event) {
+  public void onEvent(@Nullable Event event) {
+    if (event == null) {
+      return;
+    }
     log.info("KeycloakUserEvent:" + event.getType() + ":" + event.getClientId());
     if (!userEventList.contains(event.getType())) {
       return;
     }
     RealmModel realm = session.realms().getRealm(event.getRealmId());
     if (provisionsUsers(realm, event.getClientId())) {
+      if (realm == null || event.getUserId() == null) {
+        log.warn("Skipping CEDAR user provisioning callback: missing realm or userId for eventType={}", event.getType());
+        return;
+      }
       log.info("keycloak event matches conditions:" + userEventCallbackURL);
       UserModel user = session.users().getUserById(realm, event.getUserId());
+      if (user == null) {
+        log.warn("Skipping CEDAR user provisioning callback: user not found for userId={}", event.getUserId());
+        return;
+      }
       performCall(userEventCallbackURL, apiKey, event, user);
     }
   }

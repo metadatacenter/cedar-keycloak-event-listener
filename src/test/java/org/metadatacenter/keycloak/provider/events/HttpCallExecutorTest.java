@@ -121,4 +121,29 @@ class HttpCallExecutorTest {
     assertFalse(result.succeeded());
     assertTrue(result.refusal().startsWith("(the body could not be read: "), result.refusal());
   }
+
+  @Test
+  void refusalRedactsApiKeyAndReadsBoundedStream() throws Exception {
+    HttpEntity entity = mock(HttpEntity.class);
+    java.util.concurrent.atomic.AtomicInteger bytesRead = new java.util.concurrent.atomic.AtomicInteger();
+    when(entity.getContent()).thenReturn(new java.io.InputStream() {
+      private final byte[] prefix = "echoed api-key-secret ".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+      @Override
+      public int read() {
+        int i = bytesRead.getAndIncrement();
+        return i < prefix.length ? (prefix[i] & 0xff) : 'A';
+      }
+    });
+    when(statusLine.getStatusCode()).thenReturn(500);
+    when(response.getEntity()).thenReturn(entity);
+
+    HttpCallExecutor.Result result = HttpCallExecutor.post(session, URL, "api-key-secret", Map.of("event", "LOGIN"));
+
+    assertEquals(500, result.status());
+    assertFalse(result.refusal().contains("api-key-secret"), result.refusal());
+    assertTrue(result.refusal().contains("<redacted>"), result.refusal());
+    assertTrue(result.refusal().endsWith("…"));
+    assertTrue(bytesRead.get() <= HttpCallExecutor.MAX_REFUSAL_LENGTH + 16384,
+        "must stop reading bounded stream instead of exhausting heap: read=" + bytesRead.get());
+  }
 }

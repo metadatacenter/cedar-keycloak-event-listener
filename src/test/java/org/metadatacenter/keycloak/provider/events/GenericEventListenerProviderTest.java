@@ -241,6 +241,22 @@ class GenericEventListenerProviderTest {
     assertEquals("CEDAR-event-listener", defaultFactory.getId());
   }
 
+  @Test
+  void nullEventMissingUserIdOrMissingUserDoesNotThrow() throws Exception {
+    listener.onEvent(null);
+
+    Event noUserId = event(EventType.LOGIN, "cedar-angular-app");
+    noUserId.setUserId(null);
+    listener.onEvent(noUserId);
+
+    when(session.users().getUserById(realm, "missing-user")).thenReturn(null);
+    Event missingUser = event(EventType.LOGIN, "cedar-angular-app");
+    missingUser.setUserId("missing-user");
+    listener.onEvent(missingUser);
+
+    verify(httpClient, never()).execute(any(HttpUriRequest.class));
+  }
+
   private void client(String clientId, String provisioning) {
     ClientModel client = mock(ClientModel.class);
     when(client.getAttribute(GenericEventListenerProvider.PROVISIONING_ATTRIBUTE)).thenReturn(provisioning);
