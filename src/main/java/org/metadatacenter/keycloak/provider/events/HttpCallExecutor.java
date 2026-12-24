@@ -15,6 +15,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
@@ -78,7 +81,7 @@ public final class HttpCallExecutor {
       int status = response.getStatusLine().getStatusCode();
       Result result = new Result(status, "");
       if (!result.succeeded()) {
-        result = new Result(status, refusal(response.getEntity()));
+        result = new Result(status, refusal(response.getEntity(), apiKey));
       }
       EntityUtils.consumeQuietly(response.getEntity());
       return result;
@@ -89,13 +92,30 @@ public final class HttpCallExecutor {
     }
   }
 
-  private static String refusal(HttpEntity entity) {
+  private static String refusal(@Nullable HttpEntity entity, @Nullable String apiKey) {
     if (entity == null) {
       return "";
     }
-    try {
-      String text = EntityUtils.toString(entity, StandardCharsets.UTF_8);
-      return text.length() <= MAX_REFUSAL_LENGTH ? text : text.substring(0, MAX_REFUSAL_LENGTH) + "…";
+    try (InputStream content = entity.getContent()) {
+      if (content == null) {
+        return "";
+      }
+      Reader reader = new InputStreamReader(content, StandardCharsets.UTF_8);
+      char[] buf = new char[MAX_REFUSAL_LENGTH + 1];
+      int total = 0;
+      while (total < buf.length) {
+        int n = reader.read(buf, total, buf.length - total);
+        if (n < 0) {
+          break;
+        }
+        total += n;
+      }
+      boolean truncated = total > MAX_REFUSAL_LENGTH;
+      String text = new String(buf, 0, Math.min(total, MAX_REFUSAL_LENGTH));
+      if (apiKey != null && !apiKey.isEmpty()) {
+        text = text.replace(apiKey, "<redacted>");
+      }
+      return truncated ? text + "…" : text;
     } catch (IOException e) {
       return "(the body could not be read: " + e.getMessage() + ")";
     }
