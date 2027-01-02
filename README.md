@@ -25,3 +25,15 @@ CI runs this check after Maven verification. It compares the complete provided d
 with a standalone project importing `keycloak-parent` at the configured Keycloak version. A
 changed version, missing library or additional library fails the check. Reports are retained in
 `target/keycloak-platform/`; `--settings <path>` uses the same Maven settings as the build.
+
+## Development
+
+Requires Java 21. From a configured CEDAR workspace, build with `cedarcli build java` or run
+`./mvnw verify` directly. Setup, Keycloak baseline, and theme/listener deployment details are
+maintained in the [CEDAR backend runbook](https://github.com/metadatacenter/cedar-development/blob/develop/ops/BACKEND-RUNBOOK.md).
+
+## Questions
+
+If you have questions about this repository, please subscribe to the [CEDAR Developer Support
+mailing list](https://mailman.stanford.edu/mailman/listinfo/cedar-developers).
+After subscribing, send messages to cedar-developers at lists.stanford.edu.
